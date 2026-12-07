@@ -12,7 +12,7 @@ public class IngestionService {
 
     private static final Logger log = LoggerFactory.getLogger(IngestionService.class);
 
-    @Value("logstorage.ingest.batch-size:500")
+    @Value("${logstorage.ingest.batch-size:500}")
     private int batchSize;
 
     public IngestionResult ingest(IngestRequest request) {
