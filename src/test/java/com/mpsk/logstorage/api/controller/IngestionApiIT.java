@@ -2,9 +2,11 @@ package com.mpsk.logstorage.api.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.mpsk.logstorage.AbstractIntegrationTest;
+import com.mpsk.logstorage.infrastructure.config.TestClockConfig;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -12,9 +14,11 @@ import java.util.List;
 import java.util.Map;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @AutoConfigureMockMvc
+@Import(TestClockConfig.class)
 class IngestionApiIT extends AbstractIntegrationTest {
 
     @Autowired
@@ -104,5 +108,45 @@ class IngestionApiIT extends AbstractIntegrationTest {
                         )
                 )
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void validBatch_shouldReturn202WithAcceptedCount() throws Exception {
+        mvc.perform(post("/api/v1/logs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                json.writeValueAsString(Map.of(
+                                        "serverId", "payment-server",
+                                        "logs", List.of(Map.of(
+                                                "timestamp", "2026-12-06T10:15:20Z",
+                                                "level", "INFO",
+                                                "message", "Payment completed orderId=123"
+                                        ))
+                                ))
+                        ))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.accepted").value(1))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void multipleLogsInBatch_shouldReturnCorrectCount() throws Exception {
+        mvc.perform(post("/api/v1/logs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                                json.writeValueAsString(Map.of(
+                                        "serverId", "order-server",
+                                        "logs", List.of(
+                                                Map.of("timestamp", "2026-12-06T11:00:00Z",
+                                                        "level", "INFO", "message", "a"),
+                                                Map.of("timestamp", "2026-12-06T11:00:01Z",
+                                                        "level", "ERROR", "message", "b"),
+                                                Map.of("timestamp", "2026-12-06T11:00:02Z",
+                                                        "level", "WARN", "message", "c")
+                                        )
+                                ))
+                        ))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.accepted").value(3));
     }
 }
