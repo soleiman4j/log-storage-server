@@ -35,10 +35,10 @@ public class IngestionService {
     public IngestionService(
             JdbcLogRepository repository,
             Clock clock,
-            @Value("${logstorage.partition.past-days:7}") int pastDays,
-            @Value("${logstorage.partition.future-days:3}") int futureDays,
-            @Value("${logstorage.ingest.timestamp.min-offset-years:-5}") int minOffsetYears,
-            @Value("${logstorage.ingest.timestamp.max-offset-years:1}") int maxOffsetYears) {
+            @Value("${logstorage.partition.past-days}") int pastDays,
+            @Value("${logstorage.partition.future-days}") int futureDays,
+            @Value("${logstorage.ingest.timestamp.min-offset-years}") int minOffsetYears,
+            @Value("${logstorage.ingest.timestamp.max-offset-years}") int maxOffsetYears) {
         if (minOffsetYears > maxOffsetYears) {
             throw new IllegalArgumentException(
                     "min-offset-years must be <= max-offset-years");

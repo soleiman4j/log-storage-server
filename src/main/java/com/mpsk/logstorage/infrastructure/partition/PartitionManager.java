@@ -28,8 +28,8 @@ public class PartitionManager {
 
     public PartitionManager(JdbcTemplate jdbc,
                             Clock clock,
-                            @Value("${logstorage.partition.past-days:7}") int pastDays,
-                            @Value("${logstorage.partition.future-days:3}") int futureDays) {
+                            @Value("${logstorage.partition.past-days}") int pastDays,
+                            @Value("${logstorage.partition.future-days}") int futureDays) {
         if (pastDays < 0 || futureDays < 0) {
             throw new IllegalArgumentException("past-days and future-days must be >= 0");
         }

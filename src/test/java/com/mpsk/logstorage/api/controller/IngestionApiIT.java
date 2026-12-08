@@ -9,6 +9,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 import java.util.List;
 import java.util.Map;
@@ -182,5 +183,37 @@ class IngestionApiIT extends AbstractIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void retryingSameBatch_shouldNotDuplicateInDatabase() throws Exception {
+        String payload = json.writeValueAsString(Map.of(
+                "serverId", "idem-server",
+                "logs", List.of(Map.of(
+                        "timestamp", "2026-12-06T12:00:00Z",
+                        "level", "INFO",
+                        "message", "idempotent-line"
+                ))
+        ));
+
+        mvc.perform(post("/api/v1/logs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.created").value(1));
+
+        mvc.perform(post("/api/v1/logs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.created").value(1));
+
+        mvc.perform(MockMvcRequestBuilders
+                        .get("/api/v1/logs")
+                        .param("from", "2026-12-06T11:59:00Z")
+                        .param("to", "2026-12-06T12:01:00Z")
+                        .param("serverId", "idem-server"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
     }
 }

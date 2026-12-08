@@ -1,11 +1,14 @@
 package com.mpsk.logstorage.infrastructure.persistence;
 
+import com.mpsk.logstorage.api.dto.LogResponse;
 import com.mpsk.logstorage.application.port.LogEntryWithHash;
+import com.mpsk.logstorage.domain.TimeRange;
 import com.mpsk.logstorage.domain.exception.PartitionNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.PreparedStatement;
@@ -20,7 +23,7 @@ public class JdbcLogRepository {
     private final JdbcTemplate jdbc;
     private final int batchSize;
 
-    public JdbcLogRepository(JdbcTemplate jdbc, @Value("${logstorage.ingest.batch-size:500}") int batchSize) {
+    public JdbcLogRepository(JdbcTemplate jdbc, @Value("${logstorage.ingest.batch-size}") int batchSize) {
         if (batchSize <= 0) {
             throw new IllegalArgumentException("batch-size must be > 0");
         }
@@ -83,5 +86,43 @@ public class JdbcLogRepository {
             cause = cause.getCause();
         }
         return false;
+    }
+
+    public List<LogResponse> query(TimeRange range,
+                                   String serverId,
+                                   String level,
+                                   String keyword,
+                                   int limit) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT id, server_id, ts, level, message FROM logs WHERE ts >= ? AND ts < ?");
+
+        boolean hasServer = serverId != null && !serverId.isBlank();
+        boolean hasLevel = level != null && !level.isBlank();
+        boolean hasKeyword = keyword != null && !keyword.isBlank();
+
+        if (hasServer) sql.append(" AND server_id = ?");
+        if (hasLevel) sql.append(" AND level = ?");
+        if (hasKeyword) sql.append(" AND message ILIKE ?");
+        sql.append(" ORDER BY ts DESC, id DESC LIMIT ?");
+
+        RowMapper<LogResponse> mapper = (rs, n) -> new LogResponse(
+                rs.getLong("id"),
+                rs.getString("server_id"),
+                rs.getTimestamp("ts").toInstant(),
+                rs.getString("level"),
+                rs.getString("message")
+        );
+
+        return jdbc.query(sql.toString(), ps -> {
+            int i = 1;
+            ps.setObject(i++, range.from().atOffset(ZoneOffset.UTC),
+                    Types.TIMESTAMP_WITH_TIMEZONE);
+            ps.setObject(i++, range.to().atOffset(ZoneOffset.UTC),
+                    Types.TIMESTAMP_WITH_TIMEZONE);
+            if (hasServer) ps.setObject(i++, serverId, Types.VARCHAR);
+            if (hasLevel) ps.setObject(i++, level.toUpperCase(), Types.VARCHAR);
+            if (hasKeyword) ps.setObject(i++, "%" + keyword + "%", Types.VARCHAR);
+            ps.setInt(i, limit);
+        }, mapper);
     }
 }
