@@ -1,10 +1,12 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: log-storage-server
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:logs}
-    username: ${DB_USER:logs}
-    password: ${DB_PASSWORD:logs}
+    url: jdbc:postgresql://${POSTGRES_HOST}:5432/${POSTGRES_DB}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
     hikari:
       maximum-pool-size: 20
       connection-timeout: 2000
@@ -14,9 +16,12 @@ spring:
 logstorage:
   ingest:
     batch-size: 500
+  timestamp:
+    min-offset-years: -5
+    max-offset-years: 1
   partition:
     past-days: 7
     future-days: 3
 
 server:
-  port: 8080
+  port: ${APP_PORT}

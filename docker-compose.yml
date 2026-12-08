@@ -21,9 +21,9 @@ services:
     build: .
     container_name: logs-app
     ports:
-      - "8080:8080"
+      - "${APP_PORT}:${CONTAINER_PORT}"
     environment:
-      DB_HOST: db
+      DB_HOST: ${POSTGRES_HOST}
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}

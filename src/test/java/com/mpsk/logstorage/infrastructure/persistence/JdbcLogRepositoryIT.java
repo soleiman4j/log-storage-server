@@ -4,6 +4,7 @@ import com.mpsk.logstorage.AbstractIntegrationTest;
 import com.mpsk.logstorage.application.port.LogEntryWithHash;
 import com.mpsk.logstorage.domain.LogEntry;
 import com.mpsk.logstorage.domain.LogLevel;
+import com.mpsk.logstorage.domain.exception.PartitionNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JdbcLogRepositoryIT extends AbstractIntegrationTest {
 
@@ -31,11 +33,61 @@ class JdbcLogRepositoryIT extends AbstractIntegrationTest {
         );
     }
 
+    private static LogEntryWithHash item(String server, Instant ts, String message) {
+        return new LogEntryWithHash(
+                new LogEntry(server, ts, LogLevel.INFO, message),
+                "hash-" + UUID.randomUUID());
+    }
+
     private int countRows(String serverId) {
         Integer n = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM logs WHERE server_id = ?",
                 Integer.class, serverId);
         return n == null ? 0 : n;
+    }
+
+    @Test
+    void insertWithTimestampOutsidePartitionRange_shouldThrowPartitionNotFound() {
+        String server = "s-" + UUID.randomUUID();
+        Instant farFuture = Instant.parse("2026-12-20T10:00:00Z");
+
+        assertThatThrownBy(() -> repository.insertBatchWithHash(List.of(
+                item(server, farFuture, "outside-range"))))
+                .isInstanceOf(PartitionNotFoundException.class)
+                .hasMessageContaining(server)
+                .hasMessageContaining("2026-12-20");
+    }
+
+    @Test
+    void insertWithTimestampInPastOutsideRange_shouldThrowPartitionNotFound() {
+        String server = "s-" + UUID.randomUUID();
+        Instant farPast = Instant.parse("2020-01-01T10:00:00Z");
+
+        assertThatThrownBy(() -> repository.insertBatchWithHash(List.of(
+                item(server, farPast, "ancient"))))
+                .isInstanceOf(PartitionNotFoundException.class);
+    }
+
+    @Test
+    void insertWithTimestampInsideRange_shouldNotThrow() {
+        String server = "s-" + UUID.randomUUID();
+        Instant inside = Instant.parse("2026-12-06T15:00:00Z");
+
+        repository.insertBatchWithHash(List.of(item(server, inside, "ok")));
+
+        assertThat(true).isTrue();
+    }
+
+    @Test
+    void batchWithMixedTimestamps_shouldRollbackWholeChunk() {
+        String server = "s-" + UUID.randomUUID();
+        Instant inside = Instant.parse("2026-12-06T15:00:00Z");
+        Instant outside = Instant.parse("2026-12-20T10:00:00Z");
+
+        assertThatThrownBy(() -> repository.insertBatchWithHash(List.of(
+                item(server, inside, "valid"),
+                item(server, outside, "invalid"))))
+                .isInstanceOf(PartitionNotFoundException.class);
     }
 
 

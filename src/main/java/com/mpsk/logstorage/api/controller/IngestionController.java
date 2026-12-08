@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.net.URI;
+
 @RestController
 @RequestMapping("/api/v1/logs")
 public class IngestionController {
@@ -23,6 +25,8 @@ public class IngestionController {
     @PostMapping
     public ResponseEntity<IngestionResult> ingest(@Valid @RequestBody IngestRequest request) {
         IngestionResult result = ingestionService.ingest(request);
-        return ResponseEntity.accepted().body(result);
+        return ResponseEntity
+                .created(URI.create("/api/v1/logs?serverId=" + request.serverId()))
+                .body(result);
     }
 }

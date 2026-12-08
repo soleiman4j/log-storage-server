@@ -7,17 +7,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
 @SpringBootTest
-@Testcontainers
 public abstract class AbstractIntegrationTest {
 
-    @Container
     static final PostgreSQLContainer<?> POSTGRES = createPostgres();
 
     private static PostgreSQLContainer<?> createPostgres() {
@@ -26,6 +22,10 @@ public abstract class AbstractIntegrationTest {
         pg.withUsername("logs");
         pg.withPassword("logs");
         return pg;
+    }
+
+    static {
+        POSTGRES.start();
     }
 
     @DynamicPropertySource

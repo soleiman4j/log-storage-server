@@ -111,7 +111,7 @@ class IngestionApiIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void validBatch_shouldReturn202WithAcceptedCount() throws Exception {
+    void validBatch_shouldReturn201WithCreatedCount() throws Exception {
         mvc.perform(post("/api/v1/logs")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(
@@ -124,8 +124,8 @@ class IngestionApiIT extends AbstractIntegrationTest {
                                         ))
                                 ))
                         ))
-                .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.accepted").value(1))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.created").value(1))
                 .andReturn().getResponse().getContentAsString();
     }
 
@@ -146,7 +146,41 @@ class IngestionApiIT extends AbstractIntegrationTest {
                                         )
                                 ))
                         ))
-                .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.accepted").value(3));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.created").value(3));
+    }
+
+    @Test
+    void timestampYearOutsideRange_shouldReturn400() throws Exception {
+        var payload = json.writeValueAsString(Map.of(
+                "serverId", "s",
+                "logs", List.of(Map.of(
+                        "timestamp", "2099-01-01T00:00:00Z",
+                        "level", "INFO",
+                        "message", "x"
+                ))
+        ));
+
+        mvc.perform(post("/api/v1/logs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void timestampYearInsideRange_shouldBeCreated() throws Exception {
+        var payload = json.writeValueAsString(Map.of(
+                "serverId", "s",
+                "logs", List.of(Map.of(
+                        "timestamp", "2026-12-06T10:00:00Z",
+                        "level", "INFO",
+                        "message", "x"
+                ))
+        ));
+
+        mvc.perform(post("/api/v1/logs")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isCreated());
     }
 }
